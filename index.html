@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ModCrate — batch mod updater</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0c10;
+    --bg-grad:#0d1013;
+    --panel:rgba(255,255,255,0.03);
+    --panel-solid:#121419;
+    --border:rgba(255,255,255,0.07);
+    --border-hi:rgba(255,255,255,0.14);
+    --text:#eef0f3;
+    --muted:#7d8290;
+    --faint:#4d5160;
+    --accent:#7ee08a;
+    --accent-dim:#2c4a2f;
+    --accent-glow:rgba(126,224,138,0.18);
+    --amber:#f0b656;
+    --amber-dim:#4a3a1c;
+    --red:#f0665f;
+    --red-dim:#4a2422;
+    --shadow:0 1px 0 rgba(255,255,255,0.04) inset, 0 20px 40px -20px rgba(0,0,0,0.6);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 20% -10%, rgba(126,224,138,0.06), transparent 42%),
+      radial-gradient(circle at 100% 10%, rgba(88,140,240,0.05), transparent 45%),
+      var(--bg);
+    color:var(--text);
+    font-family:'JetBrains Mono', monospace;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .display{font-family:'Space Grotesk', sans-serif;}
+  ::selection{background:var(--accent-glow);}
+  a{color:var(--accent);}
+
+  header.top{
+    padding:52px 24px 28px;
+    max-width:980px;
+    margin:0 auto;
+  }
+  .title-row{display:flex;align-items:center;gap:12px;}
+  .mark{
+    width:34px;height:34px;border-radius:9px;
+    background:linear-gradient(145deg, var(--accent), #4fae63);
+    box-shadow:0 0 24px var(--accent-glow);
+    flex-shrink:0;
+    position:relative;
+  }
+  .mark::after{
+    content:'';
+    position:absolute; inset:8px;
+    border-radius:3px;
+    background:var(--bg);
+    opacity:.85;
+  }
+  h1.display{font-size:26px;font-weight:700;margin:0;color:var(--text);letter-spacing:-0.02em;}
+  h1.display span{color:var(--accent);}
+  .tagline{color:var(--muted);font-size:13.5px;margin-top:10px;line-height:1.6;max-width:560px;}
+
+  .container{max-width:980px;margin:0 auto;padding:0 24px 70px;}
+
+  .panel{
+    background:var(--panel);
+    backdrop-filter:blur(20px);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:22px;
+    margin-bottom:16px;
+    box-shadow:var(--shadow);
+  }
+
+  .config-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr auto;
+    gap:14px;
+    align-items:end;
+  }
+  @media (max-width:760px){ .config-grid{grid-template-columns:1fr 1fr; } }
+
+  label.field-label{
+    display:block;
+    font-size:10px;
+    letter-spacing:1.6px;
+    text-transform:uppercase;
+    color:var(--faint);
+    margin-bottom:8px;
+    font-weight:600;
+  }
+  input[type=text], select{
+    width:100%;
+    background:rgba(0,0,0,0.25);
+    border:1px solid var(--border);
+    color:var(--text);
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    padding:10px 12px;
+    border-radius:9px;
+    outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  input[type=text]:focus, select:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow);}
+  input[type=text]::placeholder{color:var(--faint);}
+  select{appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%237d8290'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; padding-right:30px;}
+
+  .toggle-row{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted);white-space:nowrap;padding-bottom:10px;}
+  .toggle-row input{accent-color:var(--accent);width:15px;height:15px;}
+
+  .dropzone{
+    border:1.5px dashed var(--border-hi);
+    border-radius:14px;
+    padding:40px 20px;
+    text-align:center;
+    color:var(--muted);
+    font-size:13.5px;
+    cursor:pointer;
+    transition:border-color .18s, background .18s, transform .12s;
+    background:rgba(255,255,255,0.015);
+  }
+  .dropzone:hover{border-color:var(--faint);}
+  .dropzone.drag{border-color:var(--accent); background:var(--accent-glow); color:var(--text);}
+  .dropzone .browse{color:var(--accent); text-decoration:none; border-bottom:1px solid var(--accent-dim); cursor:pointer;}
+  .dropzone .browse:hover{border-bottom-color:var(--accent);}
+  .dropzone .sub{font-size:11px;margin-top:8px;color:var(--faint);}
+
+  .stat-bar{
+    display:flex;
+    gap:24px;
+    flex-wrap:wrap;
+    align-items:center;
+    font-size:12px;
+    color:var(--muted);
+    margin-top:18px;
+    padding-top:16px;
+    border-top:1px solid var(--border);
+  }
+  .stat-bar b{color:var(--text);font-weight:600;}
+  .stat-bar .dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:7px;}
+  .dot.grass{background:var(--accent); box-shadow:0 0 6px var(--accent-glow);}
+  .dot.amber{background:var(--amber);}
+  .dot.redstone{background:var(--red);}
+
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto;}
+
+  button.btn{
+    font-family:'JetBrains Mono', monospace;
+    font-weight:600;
+    font-size:12px;
+    letter-spacing:.3px;
+    border-radius:9px;
+    padding:10px 16px;
+    border:1px solid var(--border-hi);
+    background:rgba(255,255,255,0.03);
+    color:var(--text);
+    cursor:pointer;
+    transition:transform .08s, border-color .15s, background .15s;
+  }
+  button.btn:hover:not(:disabled){border-color:var(--faint); background:rgba(255,255,255,0.06);}
+  button.btn:active:not(:disabled){transform:translateY(1px);}
+  button.btn:disabled{opacity:.35; cursor:not-allowed;}
+  button.btn.primary{background:var(--accent); border-color:var(--accent); color:#0b1a0d; font-weight:700;}
+  button.btn.primary:hover:not(:disabled){background:#8fe89a; box-shadow:0 0 20px var(--accent-glow);}
+  button.btn.ghost{background:transparent; border-color:transparent; color:var(--muted);}
+  button.btn.ghost:hover:not(:disabled){color:var(--text); background:rgba(255,255,255,0.04); border-color:var(--border);}
+  button.btn.small{padding:6px 11px; font-size:11px;}
+
+  .progress{
+    height:5px;
+    background:rgba(0,0,0,0.3);
+    border-radius:4px;
+    overflow:hidden;
+    margin-top:14px;
+    display:none;
+  }
+  .progress.active{display:block;}
+  .progress .fill{
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg, var(--accent), var(--amber));
+    transition:width .2s;
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(250px, 1fr));
+    gap:10px;
+  }
+
+  .slot{
+    background:rgba(255,255,255,0.02);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:13px;
+    position:relative;
+    display:flex;
+    gap:11px;
+    transition:border-color .15s, background .15s;
+  }
+  .slot:hover{border-color:var(--border-hi); background:rgba(255,255,255,0.035);}
+  .slot .icon{
+    width:38px;height:38px;border-radius:9px;flex-shrink:0;
+    background:rgba(0,0,0,0.3);
+    border:1px solid var(--border);
+    display:flex;align-items:center;justify-content:center;
+    font-size:15px;color:var(--faint);
+    overflow:hidden;
+  }
+  .slot .icon img{width:100%;height:100%;object-fit:cover;}
+  .slot .info{flex:1;min-width:0;}
+  .slot .name{font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .slot .meta{font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.5;}
+  .slot .meta .arrow{color:var(--amber);}
+  .slot .badge{
+    position:absolute;top:10px;right:10px;
+    width:8px;height:8px;border-radius:50%;
+  }
+  .badge.latest{background:var(--accent); box-shadow:0 0 6px var(--accent-glow);}
+  .badge.update{background:var(--amber); box-shadow:0 0 6px rgba(240,182,86,0.4);}
+  .badge.error{background:var(--red);}
+  .badge.pending{background:var(--faint);}
+  .slot .row-actions{margin-top:9px;display:flex;gap:6px;}
+
+  .empty-note{color:var(--faint); font-size:12px; text-align:center; padding:24px 0;}
+
+  footer.note{
+    max-width:980px;margin:0 auto;padding:0 24px 40px;
+    color:var(--faint);font-size:11px;line-height:1.7;
+  }
+  footer.note a{color:#5a5f6e;}
+
+  input[type=file]{display:none;}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="title-row">
+    <div class="mark"></div>
+    <h1 class="display">MOD<span>CRATE</span></h1>
+  </div>
+  <div class="tagline">Drop your mod jars in. It checks every one against Modrinth and hands you back the latest builds.</div>
+</header>
+
+<div class="container">
+
+  <div class="panel">
+    <div class="config-grid">
+      <div>
+        <label class="field-label">Minecraft version</label>
+        <input type="text" id="mcVersion" placeholder="e.g. 1.21.1" list="versionList" autocomplete="off">
+        <datalist id="versionList"></datalist>
+      </div>
+      <div>
+        <label class="field-label">Mod loader</label>
+        <select id="loader">
+          <option value="fabric">Fabric</option>
+          <option value="forge">Forge</option>
+          <option value="quilt">Quilt</option>
+          <option value="neoforge">NeoForge</option>
+        </select>
+      </div>
+      <div class="toggle-row">
+        <input type="checkbox" id="allowBeta">
+        <label for="allowBeta">Include beta / alpha builds</label>
+      </div>
+      <div style="text-align:right;">
+        <button class="btn small ghost" id="clearBtn">Clear all</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="dropzone" id="dropzone">
+      Drag your <b>.jar</b> mod files here, or <span class="browse" id="browseLink">browse files</span>
+      <div class="sub">Nothing leaves your browser except hash lookups to api.modrinth.com</div>
+    </div>
+    <input type="file" id="fileInputFlat" multiple accept=".jar" style="display:none;">
+
+    <div class="progress" id="progress"><div class="fill" id="progressFill"></div></div>
+
+    <div class="stat-bar">
+      <span><span class="dot grass"></span>Up to date: <b id="countLatest">0</b></span>
+      <span><span class="dot amber"></span>Updates available: <b id="countUpdate">0</b></span>
+      <span><span class="dot redstone"></span>Unresolved: <b id="countError">0</b></span>
+      <div class="actions">
+        <button class="btn" id="zipBtn">Download updates as .zip</button>
+        <button class="btn primary" id="updateAllBtn" disabled>Update all</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="listPanel">
+    <div class="grid" id="grid"></div>
+    <div class="empty-note" id="emptyNote">No mods loaded yet — drop some jars above to scan them.</div>
+  </div>
+
+</div>
+
+<footer class="note">
+  Version data from the <a href="https://modrinth.com" target="_blank" rel="noopener">Modrinth</a> public API. Mods not published on Modrinth (or private CurseForge-only mods) can't be matched.
+  Updated jars download individually, or bundled as a single .zip you can extract over your mods folder.
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+(function(){
+  const state = {
+    mods: [],           // {id, file, name, hash, status, projectId, projectTitle, iconUrl, currentVersionId, latest, error}
+  };
+
+  const el = id => document.getElementById(id);
+  const grid = el('grid');
+  const emptyNote = el('emptyNote');
+  const progress = el('progress');
+  const progressFill = el('progressFill');
+
+  // ---------- Populate known game versions for autocomplete ----------
+  fetch('https://api.modrinth.com/v2/tag/game_version')
+    .then(r => r.ok ? r.json() : [])
+    .then(list => {
+      const dl = el('versionList');
+      list.filter(v => v.version_type === 'release').slice(0, 60).forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.version;
+        dl.appendChild(opt);
+      });
+    })
+    .catch(() => {});
+
+  // ---------- File intake ----------
+  const dropzone = el('dropzone');
+  const fileInputFlat = el('fileInputFlat'); // plain multi-file picker
+  const browseLink = el('browseLink');
+
+  browseLink.addEventListener('click', (e) => {
+    e.stopPropagation();
+    fileInputFlat.click();
+  });
+  dropzone.addEventListener('click', () => fileInputFlat.click());
+
+  ;['dragenter','dragover'].forEach(evt =>
+    dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.add('drag'); }));
+  ;['dragleave','drop'].forEach(evt =>
+    dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.remove('drag'); }));
+
+  dropzone.addEventListener('drop', e => {
+    const files = [...e.dataTransfer.files].filter(f => f.name.toLowerCase().endsWith('.jar'));
+    if (files.length) ingestFiles(files);
+  });
+  fileInputFlat.addEventListener('change', e => {
+    const files = [...e.target.files].filter(f => f.name.toLowerCase().endsWith('.jar'));
+    if (files.length) ingestFiles(files);
+    e.target.value = '';
+  });
+
+  el('clearBtn').addEventListener('click', () => {
+    state.mods = [];
+    render();
+  });
+
+  async function ingestFiles(files){
+    const mcVersion = el('mcVersion').value.trim();
+    const loader = el('loader').value;
+    if (!mcVersion){
+      alert('Enter the Minecraft version you want to update to first.');
+      return;
+    }
+
+    const entries = files.map(f => ({
+      id: crypto.randomUUID(),
+      file: f,
+      name: f.name,
+      status: 'hashing',
+    }));
+    state.mods.push(...entries);
+    render();
+
+    setProgress(true, 5);
+
+    // 1. Hash all files
+    await Promise.all(entries.map(async (m) => {
+      try{
+        const buf = await m.file.arrayBuffer();
+        const digest = await crypto.subtle.digest('SHA-1', buf);
+        m.hash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2,'0')).join('');
+      }catch(err){
+        m.status = 'error';
+        m.error = 'Could not read file';
+      }
+    }));
+    render();
+    setProgress(true, 30);
+
+    // 2. Batch lookup by hash
+    const hashes = entries.filter(m => m.hash).map(m => m.hash);
+    let hashMap = {};
+    if (hashes.length){
+      try{
+        const res = await fetch('https://api.modrinth.com/v2/version_files', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ hashes, algorithm: 'sha1' })
+        });
+        if (res.ok) hashMap = await res.json();
+      }catch(err){ /* network error, handled below per-mod */ }
+    }
+
+    entries.forEach(m => {
+      if (!m.hash) return;
+      const v = hashMap[m.hash];
+      if (!v){
+        m.status = 'error';
+        m.error = 'Not found on Modrinth';
+      } else {
+        m.projectId = v.project_id;
+        m.currentVersionId = v.id;
+        m.status = 'matched';
+      }
+    });
+    render();
+    setProgress(true, 55);
+
+    // 3. Fetch project titles/icons (batch)
+    const projectIds = [...new Set(entries.filter(m => m.projectId).map(m => m.projectId))];
+    if (projectIds.length){
+      try{
+        const res = await fetch('https://api.modrinth.com/v2/projects?ids=' + encodeURIComponent(JSON.stringify(projectIds)));
+        if (res.ok){
+          const projects = await res.json();
+          const byId = Object.fromEntries(projects.map(p => [p.id, p]));
+          entries.forEach(m => {
+            const p = byId[m.projectId];
+            if (p){ m.projectTitle = p.title; m.iconUrl = p.icon_url; }
+          });
+        }
+      }catch(err){ /* cosmetic only, ignore */ }
+    }
+    render();
+    setProgress(true, 70);
+
+    // 4. Fetch latest matching version per project (concurrency-limited)
+    const toCheck = entries.filter(m => m.projectId);
+    const allowBeta = el('allowBeta').checked;
+    await mapLimit(toCheck, 5, async (m) => {
+      try{
+        const params = new URLSearchParams();
+        params.set('loaders', JSON.stringify([loader]));
+        params.set('game_versions', JSON.stringify([mcVersion]));
+        const res = await fetch(`https://api.modrinth.com/v2/project/${m.projectId}/version?` + params.toString());
+        if (!res.ok){ m.status = 'error'; m.error = 'Lookup failed'; return; }
+        const versions = await res.json();
+        const filtered = allowBeta ? versions : versions.filter(v => v.version_type === 'release');
+        const candidates = filtered.length ? filtered : versions; // fall back rather than show nothing
+        if (!candidates.length){
+          m.status = 'error';
+          m.error = `No build for ${mcVersion} / ${loader}`;
+          return;
+        }
+        const latest = candidates[0];
+        m.latest = latest;
+        m.status = (latest.id === m.currentVersionId) ? 'latest' : 'update';
+      }catch(err){
+        m.status = 'error';
+        m.error = 'Network error';
+      }
+    });
+
+    setProgress(true, 100);
+    setTimeout(() => setProgress(false, 0), 400);
+    render();
+  }
+
+  async function mapLimit(items, limit, fn){
+    let i = 0;
+    const workers = new Array(Math.min(limit, items.length)).fill(0).map(async () => {
+      while (i < items.length){
+        const idx = i++;
+        await fn(items[idx]);
+      }
+    });
+    await Promise.all(workers);
+  }
+
+  function setProgress(active, pct){
+    progress.classList.toggle('active', active);
+    progressFill.style.width = pct + '%';
+  }
+
+  // ---------- Rendering ----------
+  function render(){
+    grid.innerHTML = '';
+    emptyNote.style.display = state.mods.length ? 'none' : 'block';
+
+    let latestN = 0, updateN = 0, errorN = 0;
+
+    state.mods.forEach(m => {
+      if (m.status === 'latest') latestN++;
+      else if (m.status === 'update') updateN++;
+      else if (m.status === 'error') errorN++;
+
+      const slot = document.createElement('div');
+      slot.className = 'slot';
+
+      const badge = document.createElement('div');
+      badge.className = 'badge ' + (
+        m.status === 'latest' ? 'latest' :
+        m.status === 'update' ? 'update' :
+        m.status === 'error' ? 'error' : 'pending'
+      );
+      slot.appendChild(badge);
+
+      const icon = document.createElement('div');
+      icon.className = 'icon';
+      icon.innerHTML = m.iconUrl ? `<img src="${m.iconUrl}" alt="">` : '▪';
+      slot.appendChild(icon);
+
+      const info = document.createElement('div');
+      info.className = 'info';
+
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = m.projectTitle || m.name;
+      info.appendChild(name);
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      if (m.status === 'hashing' || m.status === 'matched'){
+        meta.textContent = 'Checking…';
+      } else if (m.status === 'latest'){
+        meta.textContent = `Already on ${m.latest.version_number}`;
+      } else if (m.status === 'update'){
+        meta.innerHTML = `Update <span class="arrow">→</span> ${m.latest.version_number}`;
+      } else if (m.status === 'error'){
+        meta.textContent = m.error || 'Unresolved';
+      }
+      info.appendChild(meta);
+
+      if (m.status === 'update'){
+        const actions = document.createElement('div');
+        actions.className = 'row-actions';
+        const btn = document.createElement('button');
+        btn.className = 'btn small';
+        btn.textContent = 'Download';
+        btn.addEventListener('click', () => downloadSingle(m));
+        actions.appendChild(btn);
+        info.appendChild(actions);
+      }
+
+      slot.appendChild(info);
+      grid.appendChild(slot);
+    });
+
+    el('countLatest').textContent = latestN;
+    el('countUpdate').textContent = updateN;
+    el('countError').textContent = errorN;
+    el('updateAllBtn').disabled = updateN === 0;
+    el('zipBtn').disabled = updateN === 0;
+  }
+
+  function primaryFile(version){
+    return version.files.find(f => f.primary) || version.files[0];
+  }
+
+  async function downloadSingle(m){
+    const f = primaryFile(m.latest);
+    const a = document.createElement('a');
+    a.href = f.url;
+    a.download = f.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // ---------- Update all: downloads each updated jar individually ----------
+  el('updateAllBtn').addEventListener('click', async () => {
+    const updates = state.mods.filter(m => m.status === 'update');
+    if (!updates.length) return;
+
+    el('updateAllBtn').disabled = true;
+    el('updateAllBtn').textContent = 'Updating…';
+
+    for (const m of updates){
+      await downloadSingle(m);
+      m.status = 'latest';
+      m.currentVersionId = m.latest.id;
+    }
+
+    el('updateAllBtn').textContent = 'Update all';
+    render();
+  });
+
+  el('zipBtn').addEventListener('click', async () => {
+    const updates = state.mods.filter(m => m.status === 'update');
+    if (!updates.length) return;
+    el('zipBtn').disabled = true;
+    el('zipBtn').textContent = 'Zipping…';
+    try{
+      const zip = new JSZip();
+      await Promise.all(updates.map(async (m) => {
+        const f = primaryFile(m.latest);
+        const res = await fetch(f.url);
+        const blob = await res.blob();
+        zip.file(f.filename, blob);
+      }));
+      const content = await zip.generateAsync({ type: 'blob' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(content);
+      a.download = 'mod-updates.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }catch(err){
+      alert('Zipping failed: ' + err.message);
+    }
+    el('zipBtn').textContent = 'Download updates as .zip';
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
