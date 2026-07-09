@@ -3,210 +3,349 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ModCrate — batch mod updater</title>
+<title>ModCrate — mod version sync</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#0b0c10;
-    --bg-grad:#0d1013;
-    --panel:rgba(255,255,255,0.03);
-    --panel-solid:#121419;
-    --border:rgba(255,255,255,0.07);
+    --bg:#050506;
+    --panel:rgba(255,255,255,0.025);
+    --panel-hi:rgba(255,255,255,0.045);
+    --border:rgba(255,255,255,0.065);
     --border-hi:rgba(255,255,255,0.14);
-    --text:#eef0f3;
-    --muted:#7d8290;
-    --faint:#4d5160;
-    --accent:#7ee08a;
-    --accent-dim:#2c4a2f;
-    --accent-glow:rgba(126,224,138,0.18);
-    --amber:#f0b656;
-    --amber-dim:#4a3a1c;
-    --red:#f0665f;
-    --red-dim:#4a2422;
-    --shadow:0 1px 0 rgba(255,255,255,0.04) inset, 0 20px 40px -20px rgba(0,0,0,0.6);
+    --text:#f2f2f4;
+    --muted:#77798a;
+    --faint:#3d3f4c;
+    --teal:#ffffff;
+    --violet:#c7c9d4;
+    --grad:linear-gradient(120deg, #ffffff, #9a9ca8);
+    --teal-glow:rgba(255,255,255,0.1);
+    --violet-glow:rgba(255,255,255,0.06);
+    --amber:#d9d48f;
+    --amber-glow:rgba(217,212,143,0.14);
+    --red:#e2726c;
+    --red-glow:rgba(226,114,108,0.14);
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
   body{
-    background:
-      radial-gradient(circle at 20% -10%, rgba(126,224,138,0.06), transparent 42%),
-      radial-gradient(circle at 100% 10%, rgba(88,140,240,0.05), transparent 45%),
-      var(--bg);
+    background:var(--bg);
     color:var(--text);
     font-family:'JetBrains Mono', monospace;
     min-height:100vh;
     -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+    position:relative;
   }
   .display{font-family:'Space Grotesk', sans-serif;}
-  ::selection{background:var(--accent-glow);}
-  a{color:var(--accent);}
+  ::selection{background:var(--teal-glow);}
+  a{color:var(--teal);}
+
+  /* ---------- animated background ---------- */
+  .bg-orb{
+    position:fixed;
+    border-radius:50%;
+    filter:blur(120px);
+    opacity:.12;
+    pointer-events:none;
+    z-index:0;
+  }
+  .orb1{width:520px;height:520px;background:#6b6d78;top:-200px;left:-160px;animation:float1 26s ease-in-out infinite;}
+  .orb2{width:460px;height:460px;background:#4a4c56;top:15%;right:-180px;animation:float2 30s ease-in-out infinite;}
+  .orb3{width:420px;height:420px;background:#3a3b42;bottom:-180px;left:30%;animation:float3 34s ease-in-out infinite;opacity:.5;}
+  @keyframes float1{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(60px,80px) scale(1.1);}}
+  @keyframes float2{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(-70px,50px) scale(0.9);}}
+  @keyframes float3{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(40px,-60px) scale(1.15);}}
+
+  .noise{
+    position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.018;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  header.top, .container, footer.note{position:relative; z-index:1;}
+
+  @keyframes riseIn{from{opacity:0; transform:translateY(14px);} to{opacity:1; transform:translateY(0);}}
 
   header.top{
-    padding:52px 24px 28px;
-    max-width:980px;
+    padding:56px 24px 30px;
+    max-width:1000px;
     margin:0 auto;
+    animation:riseIn .6s ease both;
   }
-  .title-row{display:flex;align-items:center;gap:12px;}
+  .title-row{display:flex;align-items:center;gap:13px;}
   .mark{
-    width:34px;height:34px;border-radius:9px;
-    background:linear-gradient(145deg, var(--accent), #4fae63);
-    box-shadow:0 0 24px var(--accent-glow);
+    width:36px;height:36px;border-radius:10px;
+    background:var(--grad);
     flex-shrink:0;
     position:relative;
+    box-shadow:0 0 30px var(--teal-glow);
+    animation:markSpin 8s linear infinite;
   }
   .mark::after{
     content:'';
-    position:absolute; inset:8px;
+    position:absolute; inset:9px;
     border-radius:3px;
     background:var(--bg);
-    opacity:.85;
   }
-  h1.display{font-size:26px;font-weight:700;margin:0;color:var(--text);letter-spacing:-0.02em;}
-  h1.display span{color:var(--accent);}
-  .tagline{color:var(--muted);font-size:13.5px;margin-top:10px;line-height:1.6;max-width:560px;}
+  @keyframes markSpin{
+    0%,90%,100%{transform:rotate(0deg);}
+    95%{transform:rotate(180deg);}
+  }
+  h1.display{font-size:27px;font-weight:700;margin:0;color:var(--text);letter-spacing:-0.02em;}
+  h1.display .grad{
+    background:var(--grad);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  .tagline{color:var(--muted);font-size:13.5px;margin-top:12px;line-height:1.65;max-width:600px;}
 
-  .container{max-width:980px;margin:0 auto;padding:0 24px 70px;}
+  .container{max-width:1000px;margin:0 auto;padding:0 24px 70px;}
 
   .panel{
     background:var(--panel);
-    backdrop-filter:blur(20px);
+    backdrop-filter:blur(22px);
     border:1px solid var(--border);
-    border-radius:16px;
+    border-radius:18px;
     padding:22px;
     margin-bottom:16px;
-    box-shadow:var(--shadow);
+    animation:riseIn .6s ease both;
   }
+  .panel:nth-of-type(1){animation-delay:.05s;}
+  .panel:nth-of-type(2){animation-delay:.1s;}
+  .panel:nth-of-type(3){animation-delay:.15s;}
+  .panel:nth-of-type(4){animation-delay:.2s;}
 
-  .config-grid{
+  /* ---------- version sync panel ---------- */
+  .sync-grid{
     display:grid;
-    grid-template-columns:1fr 1fr 1fr auto;
-    gap:14px;
+    grid-template-columns:1.3fr 1fr 1fr;
+    gap:16px;
     align-items:end;
   }
-  @media (max-width:760px){ .config-grid{grid-template-columns:1fr 1fr; } }
+  @media (max-width:760px){ .sync-grid{grid-template-columns:1fr; } }
 
   label.field-label{
-    display:block;
+    display:flex;
+    align-items:center;
+    gap:8px;
     font-size:10px;
     letter-spacing:1.6px;
     text-transform:uppercase;
     color:var(--faint);
-    margin-bottom:8px;
+    margin-bottom:9px;
     font-weight:600;
   }
+
+  .version-input-wrap{position:relative;}
   input[type=text], select{
     width:100%;
-    background:rgba(0,0,0,0.25);
+    background:rgba(0,0,0,0.28);
     border:1px solid var(--border);
     color:var(--text);
     font-family:'JetBrains Mono', monospace;
-    font-size:13px;
-    padding:10px 12px;
-    border-radius:9px;
+    font-size:13.5px;
+    padding:11px 13px;
+    border-radius:10px;
     outline:none;
-    transition:border-color .15s, box-shadow .15s;
+    transition:border-color .18s, box-shadow .18s;
   }
-  input[type=text]:focus, select:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow);}
+  input[type=text]:focus, select:focus{border-color:var(--teal); box-shadow:0 0 0 3px var(--teal-glow);}
   input[type=text]::placeholder{color:var(--faint);}
-  select{appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%237d8290'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; padding-right:30px;}
+  select{appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23868b99'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 13px center; padding-right:32px;}
 
-  .toggle-row{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted);white-space:nowrap;padding-bottom:10px;}
-  .toggle-row input{accent-color:var(--accent);width:15px;height:15px;}
+  .latest-pill{
+    position:absolute; right:8px; top:50%; transform:translateY(-50%);
+    background:rgba(94,234,212,0.1);
+    border:1px solid rgba(94,234,212,0.3);
+    color:var(--teal);
+    font-size:10px;
+    font-weight:600;
+    padding:5px 9px;
+    border-radius:999px;
+    cursor:pointer;
+    letter-spacing:.3px;
+    transition:background .15s, transform .1s;
+    display:flex;
+    align-items:center;
+    gap:5px;
+  }
+  .latest-pill:hover{background:rgba(94,234,212,0.18); transform:translateY(-50%) scale(1.04);}
+  .latest-pill:active{transform:translateY(-50%) scale(0.97);}
+  .latest-pill .lp-dot{width:5px;height:5px;border-radius:50%;background:var(--teal);animation:pulseDot 1.6s ease-in-out infinite;}
+  @keyframes pulseDot{0%,100%{opacity:1;}50%{opacity:.35;}}
+  .latest-pill.loading{opacity:.6; pointer-events:none;}
 
+  .toggle-row{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted);white-space:nowrap;}
+  .toggle-row input{accent-color:var(--teal);width:15px;height:15px;}
+
+  /* ---------- dropzone ---------- */
   .dropzone{
     border:1.5px dashed var(--border-hi);
-    border-radius:14px;
-    padding:40px 20px;
+    border-radius:16px;
+    padding:42px 20px;
     text-align:center;
     color:var(--muted);
     font-size:13.5px;
     cursor:pointer;
-    transition:border-color .18s, background .18s, transform .12s;
+    transition:border-color .2s, background .2s, transform .15s;
     background:rgba(255,255,255,0.015);
+    position:relative;
+    overflow:hidden;
+  }
+  .dropzone::before{
+    content:'';
+    position:absolute; inset:0;
+    background:var(--grad);
+    opacity:0;
+    transition:opacity .3s;
   }
   .dropzone:hover{border-color:var(--faint);}
-  .dropzone.drag{border-color:var(--accent); background:var(--accent-glow); color:var(--text);}
-  .dropzone .browse{color:var(--accent); text-decoration:none; border-bottom:1px solid var(--accent-dim); cursor:pointer;}
-  .dropzone .browse:hover{border-bottom-color:var(--accent);}
-  .dropzone .sub{font-size:11px;margin-top:8px;color:var(--faint);}
+  .dropzone.drag{border-color:var(--teal); background:var(--teal-glow); color:var(--text); transform:scale(1.005);}
+  .dropzone .dz-icon{font-size:22px; margin-bottom:10px; opacity:.7; animation:bob 3s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+  .dropzone .browse{color:var(--teal); text-decoration:none; border-bottom:1px solid rgba(94,234,212,0.35); cursor:pointer;}
+  .dropzone .browse:hover{border-bottom-color:var(--teal);}
+  .dropzone .sub{font-size:11px;margin-top:9px;color:var(--faint);}
 
-  .stat-bar{
+  /* ---------- sync bar / main action ---------- */
+  .sync-bar{
     display:flex;
-    gap:24px;
-    flex-wrap:wrap;
     align-items:center;
-    font-size:12px;
-    color:var(--muted);
+    gap:20px;
+    flex-wrap:wrap;
     margin-top:18px;
-    padding-top:16px;
+    padding-top:18px;
     border-top:1px solid var(--border);
   }
-  .stat-bar b{color:var(--text);font-weight:600;}
-  .stat-bar .dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:7px;}
-  .dot.grass{background:var(--accent); box-shadow:0 0 6px var(--accent-glow);}
-  .dot.amber{background:var(--amber);}
-  .dot.redstone{background:var(--red);}
+  .stat-cluster{display:flex; gap:22px; flex-wrap:wrap; font-size:12px; color:var(--muted);}
+  .stat-cluster b{color:var(--text);font-weight:700; font-family:'Space Grotesk', sans-serif; transition:color .2s;}
+  .stat-cluster .dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:7px;}
+  .dot.up{background:var(--amber); box-shadow:0 0 6px var(--amber-glow);}
+  .dot.down{background:var(--violet); box-shadow:0 0 6px var(--violet-glow);}
+  .dot.same{background:var(--teal); box-shadow:0 0 6px var(--teal-glow);}
+  .dot.err{background:var(--red);}
 
-  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto;}
+  .main-action{margin-left:auto; display:flex; gap:10px; align-items:center;}
 
   button.btn{
     font-family:'JetBrains Mono', monospace;
     font-weight:600;
     font-size:12px;
     letter-spacing:.3px;
-    border-radius:9px;
-    padding:10px 16px;
+    border-radius:10px;
+    padding:11px 17px;
     border:1px solid var(--border-hi);
     background:rgba(255,255,255,0.03);
     color:var(--text);
     cursor:pointer;
-    transition:transform .08s, border-color .15s, background .15s;
+    transition:transform .1s, border-color .15s, background .15s, box-shadow .2s;
   }
-  button.btn:hover:not(:disabled){border-color:var(--faint); background:rgba(255,255,255,0.06);}
-  button.btn:active:not(:disabled){transform:translateY(1px);}
+  button.btn:hover:not(:disabled){border-color:var(--faint); background:rgba(255,255,255,0.07);}
+  button.btn:active:not(:disabled){transform:translateY(1px) scale(0.98);}
   button.btn:disabled{opacity:.35; cursor:not-allowed;}
-  button.btn.primary{background:var(--accent); border-color:var(--accent); color:#0b1a0d; font-weight:700;}
-  button.btn.primary:hover:not(:disabled){background:#8fe89a; box-shadow:0 0 20px var(--accent-glow);}
   button.btn.ghost{background:transparent; border-color:transparent; color:var(--muted);}
-  button.btn.ghost:hover:not(:disabled){color:var(--text); background:rgba(255,255,255,0.04); border-color:var(--border);}
+  button.btn.ghost:hover:not(:disabled){color:var(--text); background:rgba(255,255,255,0.05); border-color:var(--border);}
   button.btn.small{padding:6px 11px; font-size:11px;}
 
-  .progress{
-    height:5px;
-    background:rgba(0,0,0,0.3);
-    border-radius:4px;
+  /* the hero sync button */
+  .sync-btn{
+    position:relative;
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:14px;
+    letter-spacing:.2px;
+    border:none;
+    border-radius:13px;
+    padding:14px 26px;
+    color:#06110d;
+    background:var(--grad);
+    cursor:pointer;
     overflow:hidden;
-    margin-top:14px;
-    display:none;
+    box-shadow:0 8px 30px -8px var(--teal-glow), 0 8px 30px -8px var(--violet-glow);
+    transition:transform .15s, box-shadow .2s, opacity .2s;
+    display:flex; align-items:center; gap:9px;
   }
-  .progress.active{display:block;}
+  .sync-btn:hover:not(:disabled){transform:translateY(-2px); box-shadow:0 12px 36px -6px var(--teal-glow), 0 12px 36px -6px var(--violet-glow);}
+  .sync-btn:active:not(:disabled){transform:translateY(0) scale(0.98);}
+  .sync-btn:disabled{opacity:.35; cursor:not-allowed; box-shadow:none;}
+  .sync-btn::before{
+    content:'';
+    position:absolute; top:0; left:-60%;
+    width:40%; height:100%;
+    background:linear-gradient(120deg, transparent, rgba(255,255,255,0.55), transparent);
+    transform:skewX(-20deg);
+    animation:shine 3.2s ease-in-out infinite;
+  }
+  @keyframes shine{0%{left:-60%;}45%{left:130%;}100%{left:130%;}}
+  .sync-btn .icon-swap{
+    display:inline-flex; font-size:15px;
+    animation:swapArrows 2.4s ease-in-out infinite;
+  }
+  @keyframes swapArrows{0%,100%{transform:translateY(0);}50%{transform:translateY(-2px);}}
+  .sync-btn.working .icon-swap{animation:spin .9s linear infinite;}
+  @keyframes spin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+
+  /* ---------- progress ---------- */
+  .progress{
+    height:6px;
+    background:rgba(0,0,0,0.35);
+    border-radius:5px;
+    overflow:hidden;
+    margin-top:16px;
+    display:none;
+    position:relative;
+  }
+  .progress.active{display:block; animation:progFadeIn .25s ease;}
+  @keyframes progFadeIn{from{opacity:0;} to{opacity:1;}}
   .progress .fill{
     height:100%;
     width:0%;
-    background:linear-gradient(90deg, var(--accent), var(--amber));
-    transition:width .2s;
+    background:var(--grad);
+    transition:width .3s cubic-bezier(.4,0,.2,1);
+    position:relative;
   }
+  .progress .fill::after{
+    content:'';
+    position:absolute; inset:0;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+    width:40px;
+    animation:sweep 1.1s linear infinite;
+  }
+  @keyframes sweep{from{transform:translateX(-40px);} to{transform:translateX(220px);}}
 
+  /* ---------- grid / slots ---------- */
   .grid{
     display:grid;
-    grid-template-columns:repeat(auto-fill, minmax(250px, 1fr));
+    grid-template-columns:repeat(auto-fill, minmax(252px, 1fr));
     gap:10px;
   }
 
   .slot{
-    background:rgba(255,255,255,0.02);
+    background:rgba(255,255,255,0.025);
     border:1px solid var(--border);
-    border-radius:12px;
+    border-radius:13px;
     padding:13px;
     position:relative;
     display:flex;
     gap:11px;
-    transition:border-color .15s, background .15s;
+    transition:border-color .2s, background .2s, transform .2s;
+    opacity:0;
+    animation:slotIn .45s cubic-bezier(.2,.7,.3,1) forwards;
   }
-  .slot:hover{border-color:var(--border-hi); background:rgba(255,255,255,0.035);}
+  @keyframes slotIn{
+    from{opacity:0; transform:translateY(10px) scale(.97);}
+    to{opacity:1; transform:translateY(0) scale(1);}
+  }
+  .slot:hover{border-color:var(--border-hi); background:rgba(255,255,255,0.045); transform:translateY(-2px);}
+  .slot.flash{animation:slotIn .45s cubic-bezier(.2,.7,.3,1) forwards, flashPulse .7s ease;}
+  @keyframes flashPulse{
+    0%{box-shadow:0 0 0 0 var(--teal-glow);}
+    40%{box-shadow:0 0 0 6px var(--teal-glow);}
+    100%{box-shadow:0 0 0 0 rgba(94,234,212,0);}
+  }
   .slot .icon{
-    width:38px;height:38px;border-radius:9px;flex-shrink:0;
+    width:38px;height:38px;border-radius:10px;flex-shrink:0;
     background:rgba(0,0,0,0.3);
     border:1px solid var(--border);
     display:flex;align-items:center;justify-content:center;
@@ -216,47 +355,152 @@
   .slot .icon img{width:100%;height:100%;object-fit:cover;}
   .slot .info{flex:1;min-width:0;}
   .slot .name{font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .slot .meta{font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.5;}
-  .slot .meta .arrow{color:var(--amber);}
+  .slot .meta{font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.5; display:flex; align-items:center; gap:5px;}
+  .slot .meta .arrow-up{color:var(--amber);}
+  .slot .meta .arrow-down{color:var(--violet);}
   .slot .badge{
-    position:absolute;top:10px;right:10px;
+    position:absolute;top:11px;right:11px;
     width:8px;height:8px;border-radius:50%;
   }
-  .badge.latest{background:var(--accent); box-shadow:0 0 6px var(--accent-glow);}
-  .badge.update{background:var(--amber); box-shadow:0 0 6px rgba(240,182,86,0.4);}
+  .badge.same{background:var(--teal); box-shadow:0 0 6px var(--teal-glow);}
+  .badge.up{background:var(--amber); box-shadow:0 0 6px var(--amber-glow);}
+  .badge.down{background:var(--violet); box-shadow:0 0 6px var(--violet-glow);}
   .badge.error{background:var(--red);}
-  .badge.pending{background:var(--faint);}
-  .slot .row-actions{margin-top:9px;display:flex;gap:6px;}
+  .badge.pending{background:var(--faint); animation:pulseDot 1.2s ease-in-out infinite;}
 
-  .empty-note{color:var(--faint); font-size:12px; text-align:center; padding:24px 0;}
+  .empty-note{color:var(--faint); font-size:12px; text-align:center; padding:26px 0;}
+  .empty-note .ghost-icon{font-size:26px; display:block; margin-bottom:8px; opacity:.4;}
 
   footer.note{
-    max-width:980px;margin:0 auto;padding:0 24px 40px;
+    max-width:1000px;margin:0 auto;padding:0 24px 40px;
     color:var(--faint);font-size:11px;line-height:1.7;
+    animation:riseIn .6s ease .25s both;
   }
-  footer.note a{color:#5a5f6e;}
+  footer.note a{color:#6b7080;}
 
   input[type=file]{display:none;}
+
+  /* ---------- perf: pause decorative motion while the CPU is busy zipping ---------- */
+  body.is-bundling .bg-orb,
+  body.is-bundling .mark,
+  body.is-bundling .dz-icon,
+  body.is-bundling .sync-btn::before{
+    animation-play-state:paused !important;
+  }
+  body.is-bundling .noise{opacity:.01;}
+
+  /* ---------- older-version warning ---------- */
+  .ver-tag{
+    display:inline-flex;
+    align-items:center;
+    font-size:9px;
+    padding:2.5px 7px;
+    border-radius:999px;
+    background:rgba(217,212,143,0.1);
+    color:var(--amber);
+    border:1px solid rgba(217,212,143,0.28);
+    letter-spacing:1px;
+    font-weight:700;
+    opacity:0;
+    transform:scale(.75) translateY(1px);
+    transition:opacity .25s cubic-bezier(.2,.8,.2,1), transform .25s cubic-bezier(.2,.8,.2,1);
+  }
+  .ver-tag.show{opacity:1; transform:scale(1) translateY(0);}
+
+  .version-warn{
+    display:flex; align-items:center; gap:7px;
+    max-height:0;
+    overflow:hidden;
+    opacity:0;
+    font-size:11.5px;
+    color:var(--amber);
+    transition:max-height .32s cubic-bezier(.2,.8,.2,1), opacity .28s ease, margin-top .32s cubic-bezier(.2,.8,.2,1);
+  }
+  .version-warn.show{max-height:34px; opacity:1; margin-top:10px;}
+  .version-warn .vw-dot{
+    width:5px;height:5px;border-radius:50%;
+    background:var(--amber);
+    flex-shrink:0;
+    animation:pulseDot 1.4s ease-in-out infinite;
+  }
+
+  /* ---------- celebration: flying mark + confetti ---------- */
+  .flying-mark{
+    pointer-events:none;
+    box-shadow:0 0 40px rgba(255,255,255,0.18);
+    z-index:9999;
+    will-change:transform;
+  }
+  .confetti-layer{
+    position:fixed; inset:0;
+    pointer-events:none;
+    z-index:9998;
+    overflow:hidden;
+  }
+  .confetti-piece{
+    position:absolute;
+    top:-24px;
+    opacity:0;
+    border-radius:1px;
+    animation-name:confettiFall;
+    animation-timing-function:cubic-bezier(.35,.6,.4,1);
+    animation-fill-mode:forwards;
+    will-change:transform, opacity;
+  }
+  @keyframes confettiFall{
+    0%{opacity:0; transform:translate(0,0) rotate(0deg);}
+    8%{opacity:1;}
+    100%{opacity:0; transform:translate(var(--drift), 100vh) rotate(var(--rot));}
+  }
+
+  /* toast */
+  .toast{
+    position:fixed; bottom:24px; left:50%;
+    transform:translateX(-50%) translateY(20px);
+    background:#14161b;
+    border:1px solid var(--border-hi);
+    color:var(--text);
+    font-size:12.5px;
+    padding:12px 18px;
+    border-radius:12px;
+    box-shadow:0 20px 40px -12px rgba(0,0,0,0.6);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .25s, transform .25s;
+    z-index:10;
+    display:flex; align-items:center; gap:9px;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0); pointer-events:auto;}
+  .toast .tick{color:var(--teal); font-size:14px;}
 </style>
 </head>
 <body>
 
+<div class="bg-orb orb1"></div>
+<div class="bg-orb orb2"></div>
+<div class="bg-orb orb3"></div>
+<div class="noise"></div>
+
 <header class="top">
   <div class="title-row">
     <div class="mark"></div>
-    <h1 class="display">MOD<span>CRATE</span></h1>
+    <h1 class="display">MOD<span class="grad">CRATE</span></h1>
   </div>
-  <div class="tagline">Drop your mod jars in. It checks every one against Modrinth and hands you back the latest builds.</div>
+  <div class="tagline">Point it at a Minecraft version — newer or older — and it upgrades or downgrades every mod in your crate to match, then zips the result for you.</div>
 </header>
 
 <div class="container">
 
   <div class="panel">
-    <div class="config-grid">
+    <div class="sync-grid">
       <div>
-        <label class="field-label">Minecraft version</label>
-        <input type="text" id="mcVersion" placeholder="e.g. 1.21.1" list="versionList" autocomplete="off">
-        <datalist id="versionList"></datalist>
+        <label class="field-label">Target Minecraft version <span class="ver-tag" id="verTag">OLDER VERSION</span></label>
+        <div class="version-input-wrap">
+          <input type="text" id="mcVersion" placeholder="fetching latest…" list="versionList" autocomplete="off">
+          <datalist id="versionList"></datalist>
+          <span class="latest-pill" id="latestPill"><span class="lp-dot"></span>latest</span>
+        </div>
+        <div class="version-warn" id="versionWarn"><span class="vw-dot"></span><span id="versionWarnMsg"></span></div>
       </div>
       <div>
         <label class="field-label">Mod loader</label>
@@ -271,49 +515,55 @@
         <input type="checkbox" id="allowBeta">
         <label for="allowBeta">Include beta / alpha builds</label>
       </div>
-      <div style="text-align:right;">
-        <button class="btn small ghost" id="clearBtn">Clear all</button>
-      </div>
     </div>
   </div>
 
   <div class="panel">
     <div class="dropzone" id="dropzone">
+      <div class="dz-icon">▲</div>
       Drag your <b>.jar</b> mod files here, or <span class="browse" id="browseLink">browse files</span>
-      <div class="sub">Nothing leaves your browser except hash lookups to api.modrinth.com</div>
+      <div class="sub">Nothing leaves your browser except lookups to api.modrinth.com</div>
     </div>
     <input type="file" id="fileInputFlat" multiple accept=".jar" style="display:none;">
 
     <div class="progress" id="progress"><div class="fill" id="progressFill"></div></div>
 
-    <div class="stat-bar">
-      <span><span class="dot grass"></span>Up to date: <b id="countLatest">0</b></span>
-      <span><span class="dot amber"></span>Updates available: <b id="countUpdate">0</b></span>
-      <span><span class="dot redstone"></span>Unresolved: <b id="countError">0</b></span>
-      <div class="actions">
-        <button class="btn" id="zipBtn">Download updates as .zip</button>
-        <button class="btn primary" id="updateAllBtn" disabled>Update all</button>
+    <div class="sync-bar">
+      <div class="stat-cluster">
+        <span><span class="dot same"></span>Matched: <b id="countSame">0</b></span>
+        <span><span class="dot up"></span>Will upgrade: <b id="countUp">0</b></span>
+        <span><span class="dot down"></span>Will downgrade: <b id="countDown">0</b></span>
+        <span><span class="dot err"></span>Unresolved: <b id="countError">0</b></span>
+      </div>
+      <div class="main-action">
+        <button class="btn ghost small" id="clearBtn">Clear all</button>
+        <button class="sync-btn" id="syncBtn" disabled>
+          <span class="icon-swap">⇅</span>
+          <span id="syncBtnLabel">Sync &amp; download .zip</span>
+        </button>
       </div>
     </div>
   </div>
 
   <div class="panel" id="listPanel">
     <div class="grid" id="grid"></div>
-    <div class="empty-note" id="emptyNote">No mods loaded yet — drop some jars above to scan them.</div>
+    <div class="empty-note" id="emptyNote"><span class="ghost-icon">◇</span>No mods loaded yet — drop some jars above to scan them.</div>
   </div>
 
 </div>
 
 <footer class="note">
-  Version data from the <a href="https://modrinth.com" target="_blank" rel="noopener">Modrinth</a> public API. Mods not published on Modrinth (or private CurseForge-only mods) can't be matched.
-  Updated jars download individually, or bundled as a single .zip you can extract over your mods folder.
+  Version data from the <a href="https://modrinth.com" target="_blank" rel="noopener">Modrinth</a> public API; the latest release is read from Mojang's official version manifest. Mods not published on Modrinth (or private CurseForge-only mods) can't be matched. One click resolves every mod against your target version — older target, mods downgrade; newer target, mods upgrade — then bundles the result into a single .zip.
 </footer>
+
+<div class="toast" id="toast"><span class="tick">✓</span><span id="toastMsg"></span></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 (function(){
   const state = {
-    mods: [],           // {id, file, name, hash, status, projectId, projectTitle, iconUrl, currentVersionId, latest, error}
+    mods: [],   // {id, file, name, hash, status, projectId, projectTitle, iconUrl, currentVersionId, currentDate, latest, error}
+    latestRelease: null,
   };
 
   const el = id => document.getElementById(id);
@@ -321,23 +571,174 @@
   const emptyNote = el('emptyNote');
   const progress = el('progress');
   const progressFill = el('progressFill');
+  const mcVersionInput = el('mcVersion');
+  const latestPill = el('latestPill');
+  const syncBtn = el('syncBtn');
+  const syncBtnLabel = el('syncBtnLabel');
+  const toast = el('toast');
+  const toastMsg = el('toastMsg');
+  const verTag = el('verTag');
+  const versionWarn = el('versionWarn');
+  const versionWarnMsg = el('versionWarnMsg');
 
-  // ---------- Populate known game versions for autocomplete ----------
-  fetch('https://api.modrinth.com/v2/tag/game_version')
-    .then(r => r.ok ? r.json() : [])
-    .then(list => {
-      const dl = el('versionList');
-      list.filter(v => v.version_type === 'release').slice(0, 60).forEach(v => {
-        const opt = document.createElement('option');
-        opt.value = v.version;
-        dl.appendChild(opt);
-      });
-    })
-    .catch(() => {});
+  // ---------- Version comparison (older / newer than latest release) ----------
+  function parseVer(v){
+    return (v || '').split(/[.\-]/).map(x => parseInt(x, 10) || 0);
+  }
+  function compareVersions(a, b){
+    const pa = parseVer(a), pb = parseVer(b);
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i++){
+      const diff = (pa[i] || 0) - (pb[i] || 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  }
+  function updateVersionBadge(){
+    const v = mcVersionInput.value.trim();
+    if (!v || !state.latestRelease){
+      verTag.classList.remove('show');
+      versionWarn.classList.remove('show');
+      return;
+    }
+    const cmp = compareVersions(v, state.latestRelease);
+    if (cmp < 0){
+      verTag.classList.add('show');
+      versionWarnMsg.textContent = `Downgrading — mods will be rolled back to match Minecraft ${v}, older than the latest release (${state.latestRelease}).`;
+      versionWarn.classList.add('show');
+    } else {
+      verTag.classList.remove('show');
+      versionWarn.classList.remove('show');
+    }
+  }
+  mcVersionInput.addEventListener('input', updateVersionBadge);
+
+  function showToast(msg){
+    toastMsg.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toast.classList.remove('show'), 3200);
+  }
+
+  // ---------- Fetch latest official release + populate version list ----------
+  async function loadVersions(){
+    // Official Mojang manifest gives us the authoritative "latest release"
+    try{
+      const res = await fetch('https://launchermeta.mojang.com/mc/game/version_manifest_v2.json');
+      if (res.ok){
+        const data = await res.json();
+        state.latestRelease = data.latest && data.latest.release;
+      }
+    }catch(err){ /* fall back below */ }
+
+    // Modrinth's tag list doubles as our autocomplete + fallback for "latest"
+    try{
+      const res = await fetch('https://api.modrinth.com/v2/tag/game_version');
+      if (res.ok){
+        const list = await res.json();
+        const releases = list.filter(v => v.version_type === 'release');
+        if (!state.latestRelease && releases.length) state.latestRelease = releases[0].version;
+        const dl = el('versionList');
+        releases.slice(0, 80).forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.version;
+          dl.appendChild(opt);
+        });
+      }
+    }catch(err){ /* ignore, autocomplete just won't populate */ }
+
+    latestPill.classList.remove('loading');
+    if (state.latestRelease){
+      mcVersionInput.placeholder = state.latestRelease;
+      if (!mcVersionInput.value) mcVersionInput.value = state.latestRelease;
+    } else {
+      mcVersionInput.placeholder = 'e.g. 1.21.1';
+    }
+    updateVersionBadge();
+  }
+  latestPill.classList.add('loading');
+  loadVersions();
+
+  latestPill.addEventListener('click', () => {
+    if (!state.latestRelease) return;
+    mcVersionInput.value = state.latestRelease;
+    mcVersionInput.focus();
+    pulse(latestPill);
+    updateVersionBadge();
+  });
+
+  // ---------- Celebration: flying crate mark + confetti ----------
+  function celebrate(){
+    flyLogo();
+    confettiBurst();
+  }
+
+  function flyLogo(){
+    const original = document.querySelector('.mark');
+    if (!original) return;
+    const rect = original.getBoundingClientRect();
+    const clone = original.cloneNode(true);
+    clone.style.position = 'fixed';
+    clone.style.left = rect.left + 'px';
+    clone.style.top = rect.top + 'px';
+    clone.style.margin = '0';
+    clone.style.animation = 'none';
+    clone.classList.add('flying-mark');
+    document.body.appendChild(clone);
+
+    const w = window.innerWidth, h = window.innerHeight;
+    const stops = 5;
+    const keyframes = [{ transform: 'translate(0,0) rotate(0deg) scale(1)' }];
+    for (let i = 0; i < stops; i++){
+      const x = Math.random() * (w - 80) - rect.left;
+      const y = Math.random() * (h - 80) - rect.top;
+      const r = Math.random() * 520 - 260;
+      keyframes.push({ transform: `translate(${x}px, ${y}px) rotate(${r}deg) scale(1.3)` });
+    }
+    keyframes.push({ transform: 'translate(0,0) rotate(360deg) scale(1)' });
+
+    const anim = clone.animate(keyframes, {
+      duration: 2400,
+      easing: 'cubic-bezier(.3,.7,.3,1)',
+    });
+    anim.onfinish = () => clone.remove();
+  }
+
+  function confettiBurst(){
+    const colors = ['#ffffff', '#c7c9d4', '#9a9ca8', '#d9d48f', '#e2726c'];
+    const container = document.createElement('div');
+    container.className = 'confetti-layer';
+    document.body.appendChild(container);
+    const count = 80;
+    for (let i = 0; i < count; i++){
+      const p = document.createElement('span');
+      p.className = 'confetti-piece';
+      const size = 5 + Math.random() * 6;
+      p.style.width = size + 'px';
+      p.style.height = (size * 0.4) + 'px';
+      p.style.background = colors[Math.floor(Math.random() * colors.length)];
+      p.style.left = Math.random() * 100 + 'vw';
+      const dur = (2 + Math.random() * 1.6).toFixed(2);
+      const delay = (Math.random() * 0.35).toFixed(2);
+      const drift = Math.round(Math.random() * 200 - 100) + 'px';
+      const rot = Math.round(Math.random() * 720 - 360) + 'deg';
+      p.style.setProperty('--drift', drift);
+      p.style.setProperty('--rot', rot);
+      p.style.animationDuration = dur + 's';
+      p.style.animationDelay = delay + 's';
+      container.appendChild(p);
+    }
+    setTimeout(() => container.remove(), 4200);
+  }
+
+  function pulse(node){
+    node.style.transform = 'translateY(-50%) scale(1.12)';
+    setTimeout(() => node.style.transform = '', 160);
+  }
 
   // ---------- File intake ----------
   const dropzone = el('dropzone');
-  const fileInputFlat = el('fileInputFlat'); // plain multi-file picker
+  const fileInputFlat = el('fileInputFlat');
   const browseLink = el('browseLink');
 
   browseLink.addEventListener('click', (e) => {
@@ -367,18 +768,18 @@
   });
 
   async function ingestFiles(files){
-    const mcVersion = el('mcVersion').value.trim();
-    const loader = el('loader').value;
+    const mcVersion = mcVersionInput.value.trim();
     if (!mcVersion){
-      alert('Enter the Minecraft version you want to update to first.');
+      showToast('Enter or pick a target Minecraft version first');
       return;
     }
 
-    const entries = files.map(f => ({
+    const entries = files.map((f, idx) => ({
       id: crypto.randomUUID(),
       file: f,
       name: f.name,
       status: 'hashing',
+      _delay: idx,
     }));
     state.mods.push(...entries);
     render();
@@ -397,7 +798,7 @@
       }
     }));
     render();
-    setProgress(true, 30);
+    setProgress(true, 25);
 
     // 2. Batch lookup by hash
     const hashes = entries.filter(m => m.hash).map(m => m.hash);
@@ -410,7 +811,7 @@
           body: JSON.stringify({ hashes, algorithm: 'sha1' })
         });
         if (res.ok) hashMap = await res.json();
-      }catch(err){ /* network error, handled below per-mod */ }
+      }catch(err){ /* handled per-mod below */ }
     }
 
     entries.forEach(m => {
@@ -422,11 +823,12 @@
       } else {
         m.projectId = v.project_id;
         m.currentVersionId = v.id;
+        m.currentDate = v.date_published;
         m.status = 'matched';
       }
     });
     render();
-    setProgress(true, 55);
+    setProgress(true, 45);
 
     // 3. Fetch project titles/icons (batch)
     const projectIds = [...new Set(entries.filter(m => m.projectId).map(m => m.projectId))];
@@ -441,14 +843,25 @@
             if (p){ m.projectTitle = p.title; m.iconUrl = p.icon_url; }
           });
         }
-      }catch(err){ /* cosmetic only, ignore */ }
+      }catch(err){ /* cosmetic only */ }
     }
     render();
-    setProgress(true, 70);
+    setProgress(true, 60);
 
-    // 4. Fetch latest matching version per project (concurrency-limited)
-    const toCheck = entries.filter(m => m.projectId);
+    await resolveTargetVersions(entries);
+
+    setProgress(true, 100);
+    setTimeout(() => setProgress(false, 0), 400);
+    render();
+  }
+
+  // Resolve each mod's matching build for the currently chosen target version
+  async function resolveTargetVersions(mods){
+    const mcVersion = mcVersionInput.value.trim();
+    const loader = el('loader').value;
     const allowBeta = el('allowBeta').checked;
+    const toCheck = mods.filter(m => m.projectId);
+
     await mapLimit(toCheck, 5, async (m) => {
       try{
         const params = new URLSearchParams();
@@ -458,24 +871,27 @@
         if (!res.ok){ m.status = 'error'; m.error = 'Lookup failed'; return; }
         const versions = await res.json();
         const filtered = allowBeta ? versions : versions.filter(v => v.version_type === 'release');
-        const candidates = filtered.length ? filtered : versions; // fall back rather than show nothing
+        const candidates = filtered.length ? filtered : versions;
         if (!candidates.length){
           m.status = 'error';
           m.error = `No build for ${mcVersion} / ${loader}`;
           return;
         }
-        const latest = candidates[0];
-        m.latest = latest;
-        m.status = (latest.id === m.currentVersionId) ? 'latest' : 'update';
+        const target = candidates[0];
+        m.latest = target;
+
+        if (target.id === m.currentVersionId){
+          m.status = 'same';
+        } else if (m.currentDate && target.date_published){
+          m.status = new Date(target.date_published) > new Date(m.currentDate) ? 'up' : 'down';
+        } else {
+          m.status = 'up';
+        }
       }catch(err){
         m.status = 'error';
         m.error = 'Network error';
       }
     });
-
-    setProgress(true, 100);
-    setTimeout(() => setProgress(false, 0), 400);
-    render();
   }
 
   async function mapLimit(items, limit, fn){
@@ -495,24 +911,41 @@
   }
 
   // ---------- Rendering ----------
+  function animateCount(node, to){
+    const from = parseInt(node.textContent) || 0;
+    if (from === to) return;
+    const dur = 320;
+    const start = performance.now();
+    function step(t){
+      const p = Math.min(1, (t - start) / dur);
+      const val = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+      node.textContent = val;
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
   function render(){
     grid.innerHTML = '';
     emptyNote.style.display = state.mods.length ? 'none' : 'block';
 
-    let latestN = 0, updateN = 0, errorN = 0;
+    let sameN = 0, upN = 0, downN = 0, errorN = 0;
 
-    state.mods.forEach(m => {
-      if (m.status === 'latest') latestN++;
-      else if (m.status === 'update') updateN++;
+    state.mods.forEach((m, idx) => {
+      if (m.status === 'same') sameN++;
+      else if (m.status === 'up') upN++;
+      else if (m.status === 'down') downN++;
       else if (m.status === 'error') errorN++;
 
       const slot = document.createElement('div');
       slot.className = 'slot';
+      slot.style.animationDelay = (Math.min(idx, 24) * 0.035) + 's';
 
       const badge = document.createElement('div');
       badge.className = 'badge ' + (
-        m.status === 'latest' ? 'latest' :
-        m.status === 'update' ? 'update' :
+        m.status === 'same' ? 'same' :
+        m.status === 'up' ? 'up' :
+        m.status === 'down' ? 'down' :
         m.status === 'error' ? 'error' : 'pending'
       );
       slot.appendChild(badge);
@@ -534,93 +967,114 @@
       meta.className = 'meta';
       if (m.status === 'hashing' || m.status === 'matched'){
         meta.textContent = 'Checking…';
-      } else if (m.status === 'latest'){
+      } else if (m.status === 'same'){
         meta.textContent = `Already on ${m.latest.version_number}`;
-      } else if (m.status === 'update'){
-        meta.innerHTML = `Update <span class="arrow">→</span> ${m.latest.version_number}`;
+      } else if (m.status === 'up'){
+        meta.innerHTML = `<span class="arrow-up">▲ upgrade</span> → ${m.latest.version_number}`;
+      } else if (m.status === 'down'){
+        meta.innerHTML = `<span class="arrow-down">▼ downgrade</span> → ${m.latest.version_number}`;
       } else if (m.status === 'error'){
         meta.textContent = m.error || 'Unresolved';
       }
       info.appendChild(meta);
 
-      if (m.status === 'update'){
-        const actions = document.createElement('div');
-        actions.className = 'row-actions';
-        const btn = document.createElement('button');
-        btn.className = 'btn small';
-        btn.textContent = 'Download';
-        btn.addEventListener('click', () => downloadSingle(m));
-        actions.appendChild(btn);
-        info.appendChild(actions);
-      }
-
       slot.appendChild(info);
       grid.appendChild(slot);
     });
 
-    el('countLatest').textContent = latestN;
-    el('countUpdate').textContent = updateN;
-    el('countError').textContent = errorN;
-    el('updateAllBtn').disabled = updateN === 0;
-    el('zipBtn').disabled = updateN === 0;
+    animateCount(el('countSame'), sameN);
+    animateCount(el('countUp'), upN);
+    animateCount(el('countDown'), downN);
+    animateCount(el('countError'), errorN);
+
+    const actionable = sameN + upN + downN;
+    syncBtn.disabled = (upN + downN) === 0;
   }
 
   function primaryFile(version){
     return version.files.find(f => f.primary) || version.files[0];
   }
 
-  async function downloadSingle(m){
-    const f = primaryFile(m.latest);
-    const a = document.createElement('a');
-    a.href = f.url;
-    a.download = f.filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  }
+  // ---------- Single sync action: resolve + zip + download ----------
+  syncBtn.addEventListener('click', async () => {
+    const mcVersion = mcVersionInput.value.trim();
+    if (!mcVersion){
+      showToast('Enter or pick a target Minecraft version first');
+      return;
+    }
+    const matched = state.mods.filter(m => m.projectId && m.status !== 'error');
+    if (!matched.length) return;
 
-  // ---------- Update all: downloads each updated jar individually ----------
-  el('updateAllBtn').addEventListener('click', async () => {
-    const updates = state.mods.filter(m => m.status === 'update');
-    if (!updates.length) return;
+    syncBtn.classList.add('working');
+    syncBtn.disabled = true;
+    syncBtnLabel.textContent = 'Resolving…';
+    setProgress(true, 10);
+    // pausing background motion keeps the main thread free for hashing/zipping,
+    // which is what actually caused the jank — not the animations themselves
+    document.body.classList.add('is-bundling');
 
-    el('updateAllBtn').disabled = true;
-    el('updateAllBtn').textContent = 'Updating…';
+    // re-resolve against whatever target version is currently set, in case it changed
+    await resolveTargetVersions(matched);
+    render();
+    setProgress(true, 45);
 
-    for (const m of updates){
-      await downloadSingle(m);
-      m.status = 'latest';
-      m.currentVersionId = m.latest.id;
+    const toBundle = matched.filter(m => m.status === 'up' || m.status === 'down');
+    if (!toBundle.length){
+      showToast('Every mod already matches that version');
+      syncBtn.classList.remove('working');
+      syncBtn.disabled = false;
+      syncBtnLabel.textContent = 'Sync & download .zip';
+      setProgress(false, 0);
+      document.body.classList.remove('is-bundling');
+      return;
     }
 
-    el('updateAllBtn').textContent = 'Update all';
-    render();
-  });
-
-  el('zipBtn').addEventListener('click', async () => {
-    const updates = state.mods.filter(m => m.status === 'update');
-    if (!updates.length) return;
-    el('zipBtn').disabled = true;
-    el('zipBtn').textContent = 'Zipping…';
+    syncBtnLabel.textContent = 'Bundling…';
     try{
       const zip = new JSZip();
-      await Promise.all(updates.map(async (m) => {
+      let done = 0;
+      await mapLimit(toBundle, 4, async (m) => {
         const f = primaryFile(m.latest);
         const res = await fetch(f.url);
         const blob = await res.blob();
         zip.file(f.filename, blob);
-      }));
-      const content = await zip.generateAsync({ type: 'blob' });
+        done++;
+        // yield a frame so the progress fill actually paints smoothly
+        await new Promise(r => requestAnimationFrame(r));
+        setProgress(true, 45 + Math.round(done / toBundle.length * 40));
+      });
+
+      syncBtnLabel.textContent = 'Zipping…';
+      // STORE (no re-compression) since .jars are already compressed —
+      // deflating them again was the main source of the freeze
+      const content = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+
+      setProgress(true, 95);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(content);
-      a.download = 'mod-updates.zip';
+      a.download = `modcrate-${mcVersion}.zip`;
       document.body.appendChild(a);
       a.click();
       a.remove();
+
+      toBundle.forEach(m => {
+        m.status = 'same';
+        m.currentVersionId = m.latest.id;
+        m.currentDate = m.latest.date_published;
+      });
+
+      setProgress(true, 100);
+      showToast(`Zipped ${toBundle.length} mod${toBundle.length === 1 ? '' : 's'} for ${mcVersion}`);
+      setTimeout(() => setProgress(false, 0), 400);
+      celebrate();
     }catch(err){
-      alert('Zipping failed: ' + err.message);
+      showToast('Zipping failed — check console for details');
+      console.error(err);
     }
-    el('zipBtn').textContent = 'Download updates as .zip';
+
+    document.body.classList.remove('is-bundling');
+    syncBtn.classList.remove('working');
+    syncBtnLabel.textContent = 'Sync & download .zip';
     render();
   });
 
